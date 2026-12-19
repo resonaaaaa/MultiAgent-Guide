@@ -253,11 +253,17 @@ class GitHubRepository:
         """Read one text file at the pinned commit, truncating to the byte limit."""
 
         cleaned = path.lstrip("/")
-        url = (
-            f"{self._raw_base}/{quote(self.owner, safe='')}/{quote(self.repo, safe='')}"
-            f"/{self.commit_sha}/{quote(cleaned, safe='/')}"
+        # Use the API media endpoint because raw.githubusercontent.com is blocked
+        # on some classroom networks while api.github.com remains reachable.
+        api_url = (
+            f"{self._api_base}/repos/{quote(self.owner, safe='')}/"
+            f"{quote(self.repo, safe='')}/contents/{quote(cleaned, safe='/')}"
         )
-        response = await self._request(url)
+        headers = self._api_headers()
+        headers["Accept"] = "application/vnd.github.raw+json"
+        response = await self._request(
+            api_url, params={"ref": self.commit_sha}, headers=headers
+        )
         raw = response.content
         truncated = len(raw) > self._max_file_bytes
         raw = raw[: self._max_file_bytes]
