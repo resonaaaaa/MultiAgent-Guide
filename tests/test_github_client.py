@@ -34,7 +34,9 @@ class GitHubRepositoryTests(unittest.IsolatedAsyncioTestCase):
                     "truncated": False,
                 },
             )
-        if request.url.host == "raw.test" and request.url.path.endswith("/README.md"):
+        if request.url.host == "api.test" and request.url.path.endswith(
+            "/contents/README.md"
+        ):
             return httpx.Response(200, content=b"hello world")
         if request.url.host == "api.test" and request.url.path.endswith("/issues"):
             return httpx.Response(
@@ -116,9 +118,13 @@ class GitHubRepositoryTests(unittest.IsolatedAsyncioTestCase):
             tree_requests[0].headers["authorization"], "Bearer secret-token"
         )
         raw_request = next(
-            request for request in self.requests if request.url.host == "raw.test"
+            request for request in self.requests if "/contents/" in request.url.path
         )
-        self.assertEqual(raw_request.url.path, f"/acme/demo/{SHA}/README.md")
+        self.assertEqual(raw_request.url.path, "/repos/acme/demo/contents/README.md")
+        self.assertEqual(raw_request.url.params["ref"], SHA)
+        self.assertEqual(
+            raw_request.headers["accept"], "application/vnd.github.raw+json"
+        )
 
     async def test_http_errors_are_classified(self):
         cases = [
